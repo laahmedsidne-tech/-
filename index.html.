@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>حاسبة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0f;
+      --surface: #16161a;
+      --card: #1e1e24;
+      --border: #2a2a35;
+      --accent: #c8ff00;
+      --accent2: #00e5ff;
+      --text: #f0f0f5;
+      --muted: #6b6b80;
+      --op-bg: #252530;
+      --eq-bg: var(--accent);
+      --eq-text: #0d0d0f;
+      --btn-hover: #2e2e3a;
+    }
+
+    body {
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cairo', sans-serif;
+      overflow: hidden;
+    }
+
+    /* Ambient background blobs */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.12;
+      pointer-events: none;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: var(--accent);
+      top: -150px; left: -100px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: var(--accent2);
+      bottom: -100px; right: -100px;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+    }
+
+    .label {
+      text-align: center;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      opacity: 0.7;
+    }
+
+    .calc {
+      background: var(--card);
+      border-radius: 32px;
+      border: 1px solid var(--border);
+      padding: 28px;
+      width: 340px;
+      box-shadow:
+        0 0 0 1px rgba(200,255,0,0.04),
+        0 40px 80px rgba(0,0,0,0.6),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    /* Display */
+    .display {
+      background: var(--surface);
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      padding: 20px 22px 16px;
+      margin-bottom: 24px;
+      min-height: 110px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    .display::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(200,255,0,0.3), transparent);
+    }
+
+    .expr {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+      word-break: break-all;
+      text-align: right;
+      direction: ltr;
+      font-weight: 400;
+      transition: opacity 0.2s;
+    }
+
+    .result {
+      font-size: 42px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -1px;
+      word-break: break-all;
+      text-align: right;
+      direction: ltr;
+      transition: transform 0.1s ease, color 0.2s;
+      line-height: 1;
+    }
+    .result.flash {
+      color: var(--accent);
+      transform: scale(1.04);
+    }
+
+    /* Button grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    button {
+      font-family: 'Cairo', sans-serif;
+      font-size: 17px;
+      font-weight: 600;
+      height: 62px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s, border-color 0.15s;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    button::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: white;
+      opacity: 0;
+      border-radius: inherit;
+      transition: opacity 0.15s;
+    }
+    button:active::after { opacity: 0.06; }
+
+    button:hover {
+      background: var(--btn-hover);
+      border-color: #3a3a48;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    button:active {
+      transform: translateY(0px) scale(0.96);
+      box-shadow: none;
+    }
+
+    /* Operator buttons */
+    .op {
+      background: var(--op-bg);
+      color: var(--accent2);
+      border-color: rgba(0,229,255,0.15);
+      font-size: 20px;
+    }
+    .op:hover {
+      background: #2e2e40;
+      border-color: rgba(0,229,255,0.3);
+      box-shadow: 0 4px 12px rgba(0,229,255,0.1);
+    }
+
+    /* Clear / special */
+    .special {
+      background: var(--op-bg);
+      color: #ff6b6b;
+      border-color: rgba(255,107,107,0.15);
+      font-size: 14px;
+    }
+    .special:hover {
+      background: #2e2022;
+      border-color: rgba(255,107,107,0.3);
+      box-shadow: 0 4px 12px rgba(255,107,107,0.1);
+    }
+
+    /* Equals */
+    .eq {
+      background: var(--accent);
+      color: var(--eq-text);
+      border-color: transparent;
+      font-size: 22px;
+      font-weight: 900;
+    }
+    .eq:hover {
+      background: #d4ff20;
+      box-shadow: 0 4px 20px rgba(200,255,0,0.35);
+      transform: translateY(-2px);
+    }
+    .eq:active { background: #b8e800; }
+
+    /* Zero spans 2 cols */
+    .span2 { grid-column: span 2; }
+
+    /* Dot */
+    .dot { font-size: 22px; font-weight: 900; }
+
+    /* Backspace */
+    .back { font-size: 15px; }
+
+    /* Percent */
+    .pct { font-size: 15px; color: var(--accent2); }
+
+    /* Ripple animation */
+    @keyframes ripple {
+      0% { transform: scale(0); opacity: 0.4; }
+      100% { transform: scale(4); opacity: 0; }
+    }
+    .ripple-el {
+      position: absolute;
+      border-radius: 50%;
+      width: 40px; height: 40px;
+      background: rgba(200,255,0,0.3);
+      pointer-events: none;
+      animation: ripple 0.5s ease-out forwards;
+      transform-origin: center;
+    }
+
+    /* Bottom hint */
+    .hint {
+      text-align: center;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 11px;
+      opacity: 0.5;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="label">آلة حاسبة</div>
+
+  <div class="calc">
+    <div class="display">
+      <div class="expr" id="expr"></div>
+      <div class="result" id="result">0</div>
+    </div>
+
+    <div class="grid">
+      <!-- Row 1 -->
+      <button class="special" onclick="clearAll()">AC</button>
+      <button class="special back" onclick="backspace()">⌫</button>
+      <button class="op pct" onclick="percent()">%</button>
+      <button class="op" onclick="inputOp('÷')">÷</button>
+
+      <!-- Row 2 -->
+      <button onclick="inputNum('7')">7</button>
+      <button onclick="inputNum('8')">8</button>
+      <button onclick="inputNum('9')">9</button>
+      <button class="op" onclick="inputOp('×')">×</button>
+
+      <!-- Row 3 -->
+      <button onclick="inputNum('4')">4</button>
+      <button onclick="inputNum('5')">5</button>
+      <button onclick="inputNum('6')">6</button>
+      <button class="op" onclick="inputOp('−')">−</button>
+
+      <!-- Row 4 -->
+      <button onclick="inputNum('1')">1</button>
+      <button onclick="inputNum('2')">2</button>
+      <button onclick="inputNum('3')">3</button>
+      <button class="op" onclick="inputOp('+')">+</button>
+
+      <!-- Row 5 -->
+      <button class="span2" onclick="inputNum('0')">0</button>
+      <button class="dot" onclick="inputDot()">·</button>
+      <button class="eq" onclick="calculate()">=</button>
+    </div>
+  </div>
+
+  <div class="hint">اضغط على الأزرار أو استخدم لوحة المفاتيح</div>
+</div>
+
+<script>
+  let current = '0';
+  let expression = '';
+  let justCalc = false;
+
+  const resEl = document.getElementById('result');
+  const exprEl = document.getElementById('expr');
+
+  function updateDisplay() {
+    resEl.textContent = current;
+  }
+
+  function flash() {
+    resEl.classList.add('flash');
+    setTimeout(() => resEl.classList.remove('flash'), 200);
+  }
+
+  function rippleEffect(btn) {
+    const r = document.createElement('span');
+    r.className = 'ripple-el';
+    const rect = btn.getBoundingClientRect();
+    r.style.left = (btn.offsetWidth / 2 - 20) + 'px';
+    r.style.top = (btn.offsetHeight / 2 - 20) + 'px';
+    btn.appendChild(r);
+    setTimeout(() => r.remove(), 600);
+  }
+
+  document.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => rippleEffect(b));
+  });
+
+  function inputNum(n) {
+    if (justCalc) { current = n; expression = ''; justCalc = false; }
+    else current = (current === '0') ? n : current + n;
+    updateDisplay();
+  }
+
+  function inputDot() {
+    if (justCalc) { current = '0.'; justCalc = false; }
+    else if (!current.includes('.')) current += '.';
+    updateDisplay();
+  }
+
+  function inputOp(op) {
+    justCalc = false;
+    if (expression && !['÷','×','−','+'].includes(expression.slice(-1))) {
+      calculate(true);
+    }
+    expression = current + ' ' + op + ' ';
+    exprEl.textContent = expression;
+    current = '0';
+    updateDisplay();
+  }
+
+  function calculate(partial = false) {
+    if (!expression) return;
+    const full = expression + current;
+    const safe = full
+      .replace(/÷/g, '/')
+      .replace(/×/g, '*')
+      .replace(/−/g, '-');
+    try {
+      let res = Function('"use strict"; return (' + safe + ')')();
+      if (!isFinite(res)) { current = 'خطأ'; expression = ''; exprEl.textContent = ''; updateDisplay(); return; }
+      res = parseFloat(res.toFixed(10));
+      if (!partial) {
+        exprEl.textContent = full + ' =';
+        justCalc = true;
+        flash();
+      }
+      current = String(res);
+      expression = '';
+      updateDisplay();
+    } catch(e) {
+      current = 'خطأ'; updateDisplay();
+    }
+  }
+
+  function clearAll() {
+    current = '0'; expression = ''; justCalc = false;
+    exprEl.textContent = ''; updateDisplay();
+  }
+
+  function backspace() {
+    if (justCalc) return;
+    current = current.length > 1 ? current.slice(0, -1) : '0';
+    updateDisplay();
+  }
+
+  function percent() {
+    current = String(parseFloat(current) / 100);
+    updateDisplay();
+  }
+
+  // Keyboard support
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') inputNum(e.key);
+    else if (e.key === '.') inputDot();
+    else if (e.key === '+') inputOp('+');
+    else if (e.key === '-') inputOp('−');
+    else if (e.key === '*') inputOp('×');
+    else if (e.key === '/') { e.preventDefault(); inputOp('÷'); }
+    else if (e.key === 'Enter' || e.key === '=') calculate();
+    else if (e.key === 'Backspace') backspace();
+    else if (e.key === 'Escape') clearAll();
+    else if (e.key === '%') percent();
+  });
+</script>
+</body>
+</html>
